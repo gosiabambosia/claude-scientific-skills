@@ -2,8 +2,7 @@
 """
 Generate scientific schematics for literature reviews using AI.
 
-Delegates to the scientific-schematics skill's generate_schematic.py when available,
-with a fallback for standalone use.
+Delegates to the scientific-schematics skill's generate_schematic.py.
 
 Usage:
     python scripts/generate_schematic.py "PRISMA flow diagram" -o figures/prisma.png
@@ -75,7 +74,7 @@ Environment Variables:
                                  "report", "grant", "thesis", "preprint", "default"],
                         help="Document type for quality threshold (default: default)")
     parser.add_argument("--iterations", type=int, default=2,
-                        help="Maximum refinement iterations (default: 2, max: 2)")
+                        help="Refinement iterations, 1 or 2 (default: 2)")
     parser.add_argument("--api-key",
                         help="OpenRouter API key (or use OPENROUTER_API_KEY env var)")
     parser.add_argument("-v", "--verbose", action="store_true",
@@ -83,11 +82,6 @@ Environment Variables:
 
     args = parser.parse_args()
 
-    # Ensure output directory exists
-    output_path = Path(args.output)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    # Check for API key
     api_key = args.api_key or os.getenv("OPENROUTER_API_KEY")
     if not api_key:
         print("Error: OPENROUTER_API_KEY environment variable not set")
@@ -98,9 +92,7 @@ Environment Variables:
         print("\nOr use --api-key flag")
         sys.exit(1)
 
-    # Locate the scientific-schematics skill script
     schematics_script = find_schematics_script()
-
     if schematics_script is None:
         print("Error: scientific-schematics skill not found.")
         print("\nThis script delegates to the scientific-schematics skill.")
@@ -110,27 +102,27 @@ Environment Variables:
             print(f"  {p}")
         sys.exit(1)
 
+    output_path = Path(args.output)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
     if args.verbose:
         print(f"Using scientific-schematics script: {schematics_script}")
 
-    # Build command
     cmd = [sys.executable, str(schematics_script), args.prompt, "-o", str(output_path)]
 
     if args.doc_type != "default":
         cmd.extend(["--doc-type", args.doc_type])
 
-    iterations = min(args.iterations, 2)
-    if iterations != 2:
-        cmd.extend(["--iterations", str(iterations)])
+    if args.iterations != 2:
+        cmd.extend(["--iterations", str(min(args.iterations, 2))])
 
-    if api_key:
-        cmd.extend(["--api-key", api_key])
+    cmd.extend(["--api-key", api_key])
 
     if args.verbose:
         cmd.append("-v")
 
     try:
-        result = subprocess.run(cmd, check=False)
+        result = subprocess.run(cmd)
         sys.exit(result.returncode)
     except Exception as e:
         print(f"Error executing schematic generation: {e}")
